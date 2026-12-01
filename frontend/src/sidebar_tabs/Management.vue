@@ -154,7 +154,7 @@
 
 					<CountCard
 						:countCardData="{
-							count: wrOverallDataFiltered[0].total.scheduled,
+							count: (wrOverallDataFiltered[0].total || wrOverallDataFiltered[0].totals || {}).scheduled,
 							title: 'WR Scheduled Total',
 							data: wrOverallDataFiltered[0].scheduled,
 						}"
@@ -162,7 +162,7 @@
 
 					<CountCard
 						:countCardData="{
-							count: wrOverallDataFiltered[0].total.accomplished,
+							count: (wrOverallDataFiltered[0].total || wrOverallDataFiltered[0].totals || {}).accomplished,
 							title: 'WR Accomplished Total',
 							data: wrOverallDataFiltered[0].accomplished,
 						}"
@@ -394,8 +394,17 @@
                     <FlowChart :chartData="OrganisationChartData"  />
                 </div> -->
 
-					<div v-if="orgUrlDataFiltered.length" class="p-5">
-						<img v-if="orgUrlDataFiltered.length" :src="orgUrlDataFiltered[0].url" />
+					<div v-if="orgUrlDataFiltered.length" class="p-5 flex justify-center">
+						<div
+							v-if="svgContent"
+							v-html="svgContent"
+							class="w-full flex justify-center [&>svg]:max-w-full [&>svg]:h-auto [&>svg]:mx-auto"
+						></div>
+						<img
+							v-else
+							:src="orgUrlDataFiltered[0].url"
+							class="max-w-full h-auto mx-auto object-contain"
+						/>
 					</div>
 					<div v-else class="text-center mt-5 text-gray-500">
 						No data available for selected filters.
@@ -411,7 +420,7 @@
 </template>
 
 <script>
-import { computed } from "vue";
+import { computed, ref, watch } from "vue";
 import { useFilterStore } from "@/stores/filterStore";
 import { useFilterOrgChartStore } from "@/stores/filterOrgChartStore";
 
@@ -508,45 +517,51 @@ export default {
 		const filterorgchartStore = useFilterOrgChartStore();
 
 		const overallSchvsAccDataFiltered = computed(() =>
-			filterStore.applyFilters(overallSchvsAccData),
+			filterStore.getDataset("overall_scheduled_vs_accomplished", overallSchvsAccData),
 		);
 
-		const cmOverallDataFiltered = computed(() => filterStore.applyFilters(cmOverallData));
+		const cmOverallDataFiltered = computed(() =>
+			filterStore.getDataset("cm_overall_scheduled_accomplished", cmOverallData),
+		);
 
-		const wrOverallDataFiltered = computed(() => filterStore.applyFilters(wrOverallData));
+		const wrOverallDataFiltered = computed(() =>
+			filterStore.getDataset("wr_overall_schedule", wrOverallData),
+		);
 
 		const roomOccupancyDataFiltered = computed(() =>
-			filterStore.applyFilters(roomOccupancyData),
+			filterStore.getDataset("room_occupancy", roomOccupancyData),
 		);
 
 		const roomOccupancyTypeDataFiltered = computed(() =>
-			filterStore.applyFilters(roomOccupancyTypeData),
+			filterStore.getDataset("room_occupancy_typewise", roomOccupancyTypeData),
 		);
 
 		const manpowerDetailsDataFiltered = computed(() =>
-			filterStore.applyFilters(manpowerDetailsData),
+			filterStore.getDataset("manpower_details", manpowerDetailsData),
 		);
 
 		const safetyEnvironmentDataFiltered = computed(() =>
-			filterStore.applyFilters(safetyEnvironmentData),
+			filterStore.getDataset("safety_and_environment", safetyEnvironmentData),
 		);
 
 		const gasolineConsumptionFiltered = computed(() =>
-			filterStore.applyFilters(gasolineConsumption),
+			filterStore.getDataset("gasoline_consumption", gasolineConsumption),
 		);
 
 		const waterConsumptionFiltered = computed(() =>
-			filterStore.applyFilters(waterConsumption),
+			filterStore.getDataset("water_consumption", waterConsumption),
 		);
 
 		const garbageCollectionDataFiltered = computed(() =>
-			filterStore.applyFilters(garbageCollectionData),
+			filterStore.getDataset("garbage_collection", garbageCollectionData),
 		);
 
-		const sewageWaterDataFiltered = computed(() => filterStore.applyFilters(sewageWaterData));
+		const sewageWaterDataFiltered = computed(() =>
+			filterStore.getDataset("sewage_water_consumption", sewageWaterData),
+		);
 
 		const TotalActivitiesDataFiltered = computed(() =>
-			filterStore.applyFilters(TotalActivitiesData),
+			filterStore.getDataset("total_activities_done", TotalActivitiesData),
 		);
 
 		// const orgUrlDataFiltered = computed(()=>
@@ -554,7 +569,38 @@ export default {
 		// filterorgchartStore.applyFilters(organisationChartLink)
 		// )
 
-		const orgUrlDataFiltered = computed(() => filterStore.applyFilters(organisationChartLink));
+		const orgUrlDataFiltered = computed(() =>
+			filterStore.getDataset("organisation_chart_links", organisationChartLink),
+		);
+
+		const svgContent = ref("");
+
+		const loadSvg = async (url) => {
+			if (!url) {
+				svgContent.value = "";
+				return;
+			}
+			if (url.toLowerCase().endsWith(".svg")) {
+				try {
+					const res = await fetch(url);
+					if (res.ok) {
+						svgContent.value = await res.text();
+						return;
+					}
+				} catch (e) {
+					console.error("Failed to load SVG content:", e);
+				}
+			}
+			svgContent.value = "";
+		};
+
+		watch(
+			() => (orgUrlDataFiltered.value && orgUrlDataFiltered.value.length ? orgUrlDataFiltered.value[0].url : null),
+			(newUrl) => {
+				loadSvg(newUrl);
+			},
+			{ immediate: true }
+		);
 
 		return {
 			overallSchvsAccDataFiltered,
@@ -570,6 +616,7 @@ export default {
 			sewageWaterDataFiltered,
 			TotalActivitiesDataFiltered,
 			orgUrlDataFiltered,
+			svgContent,
 		};
 	},
 	data() {

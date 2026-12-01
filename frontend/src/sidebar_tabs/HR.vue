@@ -204,19 +204,19 @@ export default {
     const filterStore = useFilterStore();
 
      const manpowerSaudiNationalDataFiltered = computed(() =>
-            filterStore.applyFilters(manpowerSaudiNationalData)
+            filterStore.getDataset("manpower_saudi_national", manpowerSaudiNationalData)
             );
 
      const kpiPerformanceMeasureFiltered = computed(() =>
-            filterStore.applyFilters(kpiPerformanceMeasure)
+            filterStore.getDataset("kpi_performance_measure", kpiPerformanceMeasure)
             );
 
      const manpowerSummaryDataFiltered = computed(() =>
-            filterStore.applyFilters(manpowerSummaryData)
+            filterStore.getDataset("manpower_summary", manpowerSummaryData)
             );
 
      const manpowerDetailsDataFiltered = computed(() =>
-            filterStore.applyFilters(manpowerDetailsData)
+            filterStore.getDataset("manpower_details", manpowerDetailsData)
             );
 
    return {manpowerSaudiNationalDataFiltered,kpiPerformanceMeasureFiltered,manpowerSummaryDataFiltered,manpowerDetailsDataFiltered}

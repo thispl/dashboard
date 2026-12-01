@@ -201,7 +201,7 @@
 
           <CountCard
             :countCardData="{
-                        count: wrOverallDataFiltered[0].total.scheduled,
+                        count: (wrOverallDataFiltered[0].total || wrOverallDataFiltered[0].totals || {}).scheduled,
                         title: 'WR Scheduled Total',
                         data: wrOverallDataFiltered[0].scheduled
                     }"
@@ -209,7 +209,7 @@
 
           <CountCard
             :countCardData="{
-                        count: wrOverallDataFiltered[0].total.accomplished,
+                        count: (wrOverallDataFiltered[0].total || wrOverallDataFiltered[0].totals || {}).accomplished,
                         title: 'WR Accomplished Total',
                         data: wrOverallDataFiltered[0].accomplished
                     }"
@@ -561,51 +561,51 @@
             const filterStore = useFilterStore();
 
             const cateringFiltered = computed(() =>
-            filterStore.applyFilters(cateringLaundryData)
+            filterStore.getDataset("catering_laundry_service", cateringLaundryData)
             );
 
             const laundryDataFiltered = computed(()=>
-                filterStore.applyFilters(laundryData)
+                filterStore.getDataset("laundry", laundryData)
             )
 
             const mealsDataFiltered = computed(()=>
-                filterStore.applyFilters(mealsData)
+                filterStore.getDataset("meals", mealsData)
             )
 
             const serviceFeedbackDataFiltered = computed(()=>
-                filterStore.applyFilters(serviceFeedbackData)
+                filterStore.getDataset("service_feedback", serviceFeedbackData)
             )
 
             const qualityFeedBackDataFiltered = computed(()=>
-                filterStore.applyFilters(qualityFeedBackData)
+                filterStore.getDataset("quality_feedback", qualityFeedBackData)
             )
 
             const testimonialsDataFiltered = computed(()=>
-                filterStore.applyFilters(testimonialsData)
+                filterStore.getDataset("testimonials", testimonialsData)
             )
 
             const roomOccupancyDataFiltered = computed(()=>
-                filterStore.applyFilters(roomOccupancyData)
+                filterStore.getDataset("room_occupancy", roomOccupancyData)
             )
 
             const roomOccupancyTypeDataFiltered = computed(()=>
-                filterStore.applyFilters(roomOccupancyTypeData)
+                filterStore.getDataset("room_occupancy_typewise", roomOccupancyTypeData)
             )
 
             const OverallMonthAllFiltered = computed(()=>
-                filterStore.applyFilters(OverallMonthAll)
+                filterStore.getDataset("monthwise_overall_pmi_cm_wr", OverallMonthAll)
             )
 
             const overallSchvsAccDataFiltered = computed(()=>
-                filterStore.applyFilters(overallSchvsAccData)
+                filterStore.getDataset("overall_scheduled_vs_accomplished", overallSchvsAccData)
             )
 
             const cmOverallDataFiltered = computed(()=>
-                filterStore.applyFilters(cmOverallData)
+                filterStore.getDataset("cm_overall_scheduled_accomplished", cmOverallData)
             )
 
             const wrOverallDataFiltered = computed(()=>
-                filterStore.applyFilters(wrOverallData)
+                filterStore.getDataset("wr_overall_schedule", wrOverallData)
             )
 
 

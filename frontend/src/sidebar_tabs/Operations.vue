@@ -294,22 +294,22 @@ export default {
     const filterStore = useFilterStore();
 
      const gasolineConsumptionFiltered = computed(() =>
-            filterStore.applyFilters(gasolineConsumption)
+            filterStore.getDataset("gasoline_consumption", gasolineConsumption)
             );
 
      const waterConsumptionFiltered = computed(() =>
-            filterStore.applyFilters(waterConsumption)
+            filterStore.getDataset("water_consumption", waterConsumption)
             );
 
      const garbageCollectionDataFiltered = computed(() =>
-            filterStore.applyFilters(garbageCollectionData)
+            filterStore.getDataset("garbage_collection", garbageCollectionData)
             );
 
      const sewageWaterDataFiltered = computed(() =>
-            filterStore.applyFilters(sewageWaterData)
+            filterStore.getDataset("sewage_water_consumption", sewageWaterData)
             );
         const electricityDataFiltered = computed(() =>
-        filterStore.applyFilters(electricityConsumption)
+        filterStore.getDataset("electricity_consumption", electricityConsumption)
         );
 
 

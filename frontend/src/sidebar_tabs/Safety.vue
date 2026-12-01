@@ -219,15 +219,15 @@ export default {
     const filterStore = useFilterStore();
 
      const safetyEnvironmentDataFiltered = computed(() =>
-            filterStore.applyFilters(safetyEnvironmentData)
+            filterStore.getDataset("safety_and_environment", safetyEnvironmentData)
             );
 
      const safetyDataFiltered = computed(() =>
-            filterStore.applyFilters(safetyData)
+            filterStore.getDataset("safety", safetyData)
             );
 
      const safetyTrainingOnDataFiltered = computed(() =>
-            filterStore.applyFilters(safetyTrainingOnData)
+            filterStore.getDataset("safety_training_on", safetyTrainingOnData)
             );
 
      return {
