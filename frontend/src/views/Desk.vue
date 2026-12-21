@@ -76,6 +76,7 @@
           @change="onProjectChange"
           :disabled="projectLocked"
           class="border border-gray-300 rounded-md px-2 py-1 text-sm w-24"
+          :class="{ 'appearance-none cursor-default': projectLocked }"
         >
           <option value="" disabled>Select a Project</option>
           <option v-for="project in projects" :key="project" :value="project">
