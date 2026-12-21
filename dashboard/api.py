@@ -13,21 +13,51 @@ def resolve_month(month):
         return cint(month)
     return MONTH_MAP.get(str(month).strip().lower(), None)
 
+PROJECT_MANAGER_SUFFIX = " Project Manager"
+
+
+def role_scoped_projects(user):
+    """Projects implied by '<Project> Project Manager' roles, or None."""
+    prefixes = [
+        role[: -len(PROJECT_MANAGER_SUFFIX)]
+        for role in frappe.get_roles(user)
+        if role.endswith(PROJECT_MANAGER_SUFFIX)
+    ]
+    if not prefixes:
+        return None
+    scoped = set()
+    for prefix in prefixes:
+        if frappe.db.exists("Project", prefix):
+            scoped.add(prefix)
+        scoped.update(
+            frappe.get_all(
+                "Project",
+                filters={"name": ("like", f"{prefix}%")},
+                pluck="name",
+            )
+        )
+    return scoped
+
+
 def get_allowed_projects():
     """Projects the session user may see, or None when unrestricted.
 
-    Mirrors desk behaviour: a user with at least one User Permission on
-    Project is restricted to those projects; everyone else (including the
-    ACGC Administrator, who deliberately has no User Permissions) sees all.
+    A user holding a '<Project> Project Manager' role is restricted to the
+    matching projects. Explicit User Permissions on Project restrict further
+    when both apply; with no project-manager role they restrict on their own.
+    Everyone else (including the ACGC Administrator) sees all.
     """
     user = frappe.session.user
     if user == "Administrator" or "System Manager" in frappe.get_roles(user):
         return None
+    scoped = role_scoped_projects(user)
     perms = frappe.get_all(
         "User Permission",
         filters={"user": user, "allow": "Project"},
         pluck="for_value",
     )
+    if scoped is not None:
+        return scoped & set(perms) if perms else scoped
     if not perms:
         return None
     return set(perms)
