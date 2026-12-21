@@ -86,6 +86,7 @@
         <!-- Site -->
         <select
           v-model="selectedSite"
+          @change="onSiteChange"
           class="border border-gray-300 rounded-md px-2 py-1 text-sm w-20"
         >
           <option value="" disabled>Select an Site</option>
@@ -444,11 +445,16 @@ export default {
               description: s.description || s.name
             }));
             this.projects = [...new Set(sites.map(s => s.project).filter(Boolean))];
+            // Dropdown/rotation order: EWRC first, then SFA projects, then
+            // the rest in the order returned by get_project_configs.
             const order = this.projectOrder || [];
-            this.projects.sort((a, b) => {
-              const ia = order.indexOf(a), ib = order.indexOf(b);
-              return (ia === -1 ? 999 : ia) - (ib === -1 ? 999 : ib);
-            });
+            const projectRank = (p) => {
+              if (p === "EWRC") return 0;
+              if (p && p.startsWith("SFA")) return 1;
+              const i = order.indexOf(p);
+              return i === -1 ? 1000 : 2 + i;
+            };
+            this.projects.sort((a, b) => projectRank(a) - projectRank(b));
             const current = this.sites.find(s => s.name === this.selectedSite);
             if (current && current.project) {
               this.selectedProject = current.project;
@@ -467,6 +473,14 @@ export default {
         if (!this.filteredSites.find(s => s.name === this.selectedSite)) {
           this.selectedSite = this.filteredSites.length ? this.filteredSites[0].name : "";
         }
+      },
+
+      onSiteChange() {
+        // A manual site pick becomes the rotation's new position and is
+        // applied immediately, so the loop continues from this site.
+        const index = this.filteredSites.findIndex(s => s.name === this.selectedSite);
+        this.currentSiteIndex = index === -1 ? 0 : index;
+        this.applyFilter();
       },
 
       applyFilter() {
@@ -498,7 +512,10 @@ export default {
     handleChildCycleComplete() {
       if (this.isAutoRotateStopped) return;
 
-      this.currentTabIndex++;
+      // Advance relative to the department actually shown: the emit belongs
+      // to the routed child, and manual sidebar navigation stays in step.
+      const routeIndex = this.departments.findIndex(d => d.route === this.$route.path);
+      this.currentTabIndex = routeIndex + 1; // route not found (-1) -> starts at 0
 
       // ✅ Parent cycle completed
       if (this.currentTabIndex >= this.departments.length) {
@@ -509,7 +526,10 @@ export default {
         // once every project has been shown.
         const siteList = this.filteredSites;
         if (siteList.length) {
-          this.currentSiteIndex++;
+          // Resume from the site currently shown: a manual selection in the
+          // dropdown becomes the new position (findIndex -1 -> start at 0).
+          const currentIndex = siteList.findIndex(s => s.name === this.selectedSite);
+          this.currentSiteIndex = currentIndex + 1;
 
           if (this.currentSiteIndex >= siteList.length) {
             this.currentSiteIndex = 0;

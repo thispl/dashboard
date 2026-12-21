@@ -5,16 +5,19 @@ export default {
       scrollAnimationFrameId: null,
       scrollTimeoutId: null,
       isScrolling: false,
+      isUnmounted: false,
     };
   },
   mounted() {
     this.startChildRotation();
   },
   beforeUnmount() {
+    this.isUnmounted = true;
     this.clearScrollEffects();
   },
   watch: {
     isAutoRotateStopped(newVal) {
+      if (this.isUnmounted) return;
       if (newVal) {
         this.clearScrollEffects();
       } else {
@@ -22,6 +25,7 @@ export default {
       }
     },
     activeTab(newTab, oldTab) {
+      if (this.isUnmounted) return;
       if (newTab !== oldTab) {
         const index = this.tabs.indexOf(newTab);
         if (index !== -1 && index !== this.childTabIndex) {
@@ -31,6 +35,7 @@ export default {
       }
     },
     '$route.path'() {
+      if (this.isUnmounted) return;
       this.childTabIndex = 0;
       this.activeTab = this.tabs[0];
       this.startChildRotation();
@@ -55,7 +60,7 @@ export default {
 
     startChildRotation() {
       this.clearScrollEffects();
-      if (this.isAutoRotateStopped) return;
+      if (this.isAutoRotateStopped || this.isUnmounted) return;
 
       const scrollElement = document.getElementById('content-container') || document.documentElement;
 
@@ -71,7 +76,7 @@ export default {
         let noScrollFrames = 0;
         
         const scrollStep = () => {
-          if (this.isAutoRotateStopped) return;
+          if (this.isAutoRotateStopped || this.isUnmounted) return;
 
           const maxScroll = scrollElement === document.documentElement
             ? scrollElement.scrollHeight - window.innerHeight
@@ -115,6 +120,7 @@ export default {
     },
 
     advanceToNextTab() {
+      if (this.isUnmounted) return;
       this.clearScrollEffects();
       this.childTabIndex++;
       if (this.childTabIndex >= this.tabs.length) {
