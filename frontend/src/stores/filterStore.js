@@ -5,16 +5,23 @@ export const useFilterStore = defineStore('filter', {
     year: 2025,
     month: "January",
     site: 'PS10',
+    project: 'EWRC',
+    projectConfigs: {},
     liveData: {},
     hasLiveData: false,
     isLiveLoading: false,
   }),
 
   actions: {
-    setFilters({ year, month, site }) {
+    setProjectConfigs(configs) {
+      this.projectConfigs = configs || {};
+    },
+
+    setFilters({ year, month, site, project }) {
       this.year = year;
       this.month = month;
       this.site = site;
+      if (project !== undefined) this.project = project;
       this.fetchLiveData();
     },
 

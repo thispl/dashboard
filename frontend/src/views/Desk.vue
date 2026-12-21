@@ -20,9 +20,6 @@
         <!-- <input type="date" value="2025-11-12" class="border border-gray-300 rounded-md px-3 py-1 text-sm"></input>
         <input type="date" value="2025-11-12" class="border border-gray-300 rounded-md px-3 py-1 text-sm"></input> -->
 
-        <!-- Project -->
-        <!-- <input placeholder="Project" class="border border-gray-300 rounded-md px-3 py-1 text-sm"></input> -->
-
         <!-- Auto Switch Tabs -->
         <div class="relative group inline-block max-h-1">
           <button @click="isAutoRotateStopped = !isAutoRotateStopped">
@@ -73,13 +70,26 @@
           </option>
         </select>
 
+        <!-- Project -->
+        <select
+          v-model="selectedProject"
+          @change="onProjectChange"
+          :disabled="projectLocked"
+          class="border border-gray-300 rounded-md px-2 py-1 text-sm w-24"
+        >
+          <option value="" disabled>Select a Project</option>
+          <option v-for="project in projects" :key="project" :value="project">
+            {{ project }}
+          </option>
+        </select>
+
         <!-- Site -->
         <select
           v-model="selectedSite"
           class="border border-gray-300 rounded-md px-2 py-1 text-sm w-20"
         >
           <option value="" disabled>Select an Site</option>
-          <option v-for="site in sites" :key="site.id" :value="site.name">
+          <option v-for="site in filteredSites" :key="site.id" :value="site.name">
             {{ site.name }}
           </option>
         </select>
@@ -241,6 +251,7 @@
 
           <!-- Operations Button -->
           <router-link
+            v-if="showOperations"
             to="/operations"
             @click="activeDepartment='operations'"
             class="flex font-semibold px-3 py-1 mt-3 w-full border border-gray-300 text-left rounded-md transition-all duration-300 ease-in-out"
@@ -292,12 +303,12 @@ export default {
       ],
       sites: [
         // { id: "EWRC", name: "EWRC" },
-        { id: "PS10", name: "PS10", description: "7006 - East West Residential Compound for PS10" },
-        { id: "PS06", name: "PS06", description: "7005 - East West Residential Compound for PS06" },
-        { id: "PS03", name: "PS03", description: "7003 - East West Residential Compound for PS03" },
-        { id: "PS01", name: "PS01", description: "7002 - East West Residential Compound for PS01" },
-        { id: "PRS1", name: "PRS1", description: "7007 - East West Residential Compound for PRS1" },
-        { id: "PS05", name: "PS05", description: "7004 - East West Residential Compound for PS05" },
+        { id: "PS10", name: "PS10", project: "EWRC", description: "7006 - East West Residential Compound for PS10" },
+        { id: "PS06", name: "PS06", project: "EWRC", description: "7005 - East West Residential Compound for PS06" },
+        { id: "PS03", name: "PS03", project: "EWRC", description: "7003 - East West Residential Compound for PS03" },
+        { id: "PS01", name: "PS01", project: "EWRC", description: "7002 - East West Residential Compound for PS01" },
+        { id: "PRS1", name: "PRS1", project: "EWRC", description: "7007 - East West Residential Compound for PRS1" },
+        { id: "PS05", name: "PS05", project: "EWRC", description: "7004 - East West Residential Compound for PS05" },
 
       ],
 
@@ -333,13 +344,16 @@ export default {
 
 
 
+      userScope: { restricted: false, projects: [] },
       selectedEmployee: "Riyaz",
       selectedSite: "PS10",
+      selectedProject: "EWRC",
+      projects: ["EWRC", "SFA", "MRU", "TPDM"],
       selectedMonth: "",
       selectedYear: "",
       gridKey: 0,
 
-      departments: [
+      allDepartments: [
       { name: "management", route: "/management" },
       { name: "maintenance", route: "/maintenance" },
       { name: "hr", route: "/hr" },
@@ -358,9 +372,26 @@ export default {
   selectedSiteDescription() {
     const site = this.sites.find(s => s.name === this.selectedSite);
     return site ? site.description : "";
+  },
+  filteredSites() {
+    if (!this.selectedProject) return this.sites;
+    return this.sites.filter(s => s.project === this.selectedProject);
+  },
+  projectLocked() {
+    return !!this.userScope.restricted;
+  },
+  showOperations() {
+    const store = useFilterStore();
+    const config = store.projectConfigs[this.selectedProject];
+    if (config) return !!config.show_operations;
+    return this.selectedProject === 'EWRC';
+  },
+  departments() {
+    if (this.showOperations) return this.allDepartments;
+    return this.allDepartments.filter(d => d.name !== 'operations');
   }
 },
-  created() {
+  async created() {
     const now = new Date();
     now.setMonth(now.getMonth() - 1); // shows the previous month
     const currentMonthIndex = now.getMonth();
@@ -368,12 +399,75 @@ export default {
 
     this.selectedMonth = this.months[currentMonthIndex].name;
     this.selectedYear = currentYearValue.toString();
+    await this.fetchProjectConfigs();
+    await this.fetchUserScope();
+    await this.fetchSites();
     this.applyFilter();
   },
 
     methods: {
 
+      async fetchProjectConfigs() {
+        try {
+          const res = await fetch('/api/method/dashboard.api.get_project_configs');
+          const json = await res.json();
+          const filterStore = useFilterStore();
+          filterStore.setProjectConfigs(json.message || {});
+          this.projectOrder = Object.keys(json.message || {});
+        } catch (e) {
+          console.error('Error fetching project configs:', e);
+        }
+      },
 
+      async fetchUserScope() {
+        try {
+          const res = await fetch('/api/method/dashboard.api.get_user_scope');
+          const json = await res.json();
+          if (json.message) {
+            this.userScope = json.message;
+          }
+        } catch (e) {
+          console.error('Error fetching user scope:', e);
+        }
+      },
+
+      async fetchSites() {
+        try {
+          const res = await fetch('/api/method/dashboard.api.get_sites');
+          const json = await res.json();
+          const sites = json.message || [];
+          if (sites.length) {
+            this.sites = sites.map(s => ({
+              id: s.name,
+              name: s.name,
+              project: s.project,
+              description: s.description || s.name
+            }));
+            this.projects = [...new Set(sites.map(s => s.project).filter(Boolean))];
+            const order = this.projectOrder || [];
+            this.projects.sort((a, b) => {
+              const ia = order.indexOf(a), ib = order.indexOf(b);
+              return (ia === -1 ? 999 : ia) - (ib === -1 ? 999 : ib);
+            });
+            const current = this.sites.find(s => s.name === this.selectedSite);
+            if (current && current.project) {
+              this.selectedProject = current.project;
+            } else if (this.projects.length) {
+              this.selectedProject = this.projects[0];
+            }
+            this.onProjectChange();
+          }
+        } catch (e) {
+          console.error('Error fetching sites:', e);
+        }
+      },
+
+      onProjectChange() {
+        this.currentSiteIndex = 0;
+        if (!this.filteredSites.find(s => s.name === this.selectedSite)) {
+          this.selectedSite = this.filteredSites.length ? this.filteredSites[0].name : "";
+        }
+      },
 
       applyFilter() {
       const filterStore = useFilterStore();
@@ -383,14 +477,19 @@ export default {
       filterStore.setFilters({
         year: Number(this.selectedYear),
         month: this.selectedMonth,
-        site: this.selectedSite
+        site: this.selectedSite,
+        project: this.selectedProject
       });
 
       filterorgchartStore.setFilters({
         site:this.selectedSite
       })
 
-
+      if (!this.showOperations && this.$route.path === '/operations') {
+        this.activeDepartment = 'management';
+        this.currentTabIndex = 0;
+        this.$router.push('/management');
+      }
 
       this.gridKey++;
 
@@ -405,17 +504,38 @@ export default {
       if (this.currentTabIndex >= this.departments.length) {
         this.currentTabIndex = 0;
 
-        // 🔁 Change Site here
-        this.currentSiteIndex++;
+        // 🔁 Change Site here; after the last site of a project, move on to
+        // the next project's first site, wrapping around to the first project
+        // once every project has been shown.
+        const siteList = this.filteredSites;
+        if (siteList.length) {
+          this.currentSiteIndex++;
 
-        if (this.currentSiteIndex >= this.sites.length) {
-          this.currentSiteIndex = 0;
+          if (this.currentSiteIndex >= siteList.length) {
+            this.currentSiteIndex = 0;
+
+            if (this.projects.length) {
+              const projectIndex = this.projects.indexOf(this.selectedProject);
+              this.selectedProject =
+                this.projects[(projectIndex + 1) % this.projects.length];
+
+              // skip projects that have no sites
+              let guard = 0;
+              while (!this.filteredSites.length && guard < this.projects.length) {
+                const i = this.projects.indexOf(this.selectedProject);
+                this.selectedProject = this.projects[(i + 1) % this.projects.length];
+                guard++;
+              }
+            }
+          }
+
+          this.selectedSite = this.filteredSites.length
+            ? this.filteredSites[this.currentSiteIndex].name
+            : "";
+
+          // Apply filter after site change
+          this.applyFilter();
         }
-
-        this.selectedSite = this.sites[this.currentSiteIndex].name;
-
-        // Apply filter after site change
-        this.applyFilter();
       }
 
       const current = this.departments[this.currentTabIndex];

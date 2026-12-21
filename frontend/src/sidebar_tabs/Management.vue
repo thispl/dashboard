@@ -51,15 +51,17 @@
 			SHE
 		</button>
 
-		<p>|</p>
+		<template v-if="showOperations">
+			<p>|</p>
 
-		<button
-			@click="activeTab='Operations'"
-			class="font-semibold w-full text-sm text-center h-8 pt-0.5 px-2"
-			:class="{ 'border-b-2 border-b-[#fba800] bg-[#fefdec]': activeTab === 'Operations' }"
-		>
-			Operations
-		</button>
+			<button
+				@click="activeTab='Operations'"
+				class="font-semibold w-full text-sm text-center h-8 pt-0.5 px-2"
+				:class="{ 'border-b-2 border-b-[#fba800] bg-[#fefdec]': activeTab === 'Operations' }"
+			>
+				Operations
+			</button>
+		</template>
 	</div>
 
 	<!-- Charts Section -->
@@ -174,7 +176,7 @@
                 </div>  -->
 
 				<div class="bg-white ml-[10px] pb-[20px] w-full flex gap-10 flex-wrap">
-					<div v-if="roomOccupancyDataFiltered.length">
+					<div v-if="showOccupancy && roomOccupancyDataFiltered.length">
 						<CountCard
 							:countCardData="{
 								count: overallOccupancy,
@@ -190,7 +192,7 @@
                     No data available in Room Occupancy - Building wise for selected filters.
                 </div>  -->
 
-					<div v-if="roomOccupancyTypeDataFiltered.length">
+					<div v-if="showOccupancy && roomOccupancyTypeDataFiltered.length">
 						<CountCard
 							:countCardData="{
 								count: overallOccupancytypewise,
@@ -457,6 +459,21 @@ export default {
 	name: "Management",
 	components: { PercentageCard, MultiSeriesChart, CountCard, FlowChart, TotalWorkChart },
 	computed: {
+		showOperations() {
+			const c = this.projectConfig;
+			return c ? !!c.show_operations : this.project === 'EWRC';
+		},
+		showOccupancy() {
+			const c = this.projectConfig;
+			return c ? !!c.show_occupancy : this.project === 'EWRC';
+		},
+		tabs() {
+			const tabs = ['Organisation Chart', 'Total Activities Done', 'Maintenance', 'HR', 'Safety'];
+			if (this.showOperations) {
+				tabs.push('Operations');
+			}
+			return tabs;
+		},
 		overallOccupancy() {
 			console.log(this.roomOccupancyDataFiltered);
 
@@ -573,6 +590,9 @@ export default {
 			filterStore.getDataset("organisation_chart_links", organisationChartLink),
 		);
 
+		const project = computed(() => filterStore.project);
+		const projectConfig = computed(() => filterStore.projectConfigs[filterStore.project] || null);
+
 		const svgContent = ref("");
 
 		const loadSvg = async (url) => {
@@ -617,6 +637,8 @@ export default {
 			TotalActivitiesDataFiltered,
 			orgUrlDataFiltered,
 			svgContent,
+			project,
+			projectConfig,
 		};
 	},
 	data() {
@@ -636,14 +658,6 @@ export default {
 			garbageCollectionData,
 			waterConsumption,
 			OrganisationChartData,
-			tabs: [
-				'Organisation Chart',
-				'Total Activities Done',
-				'Maintenance',
-				'HR',
-				'Safety',
-				'Operations'
-			],
 			childTabIndex: 0,
 			childIntervalId: null,
 			resumeTimeoutId: null,

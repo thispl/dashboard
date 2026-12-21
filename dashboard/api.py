@@ -13,6 +13,38 @@ def resolve_month(month):
         return cint(month)
     return MONTH_MAP.get(str(month).strip().lower(), None)
 
+def get_allowed_projects():
+    """Projects the session user may see, or None when unrestricted.
+
+    Mirrors desk behaviour: a user with at least one User Permission on
+    Project is restricted to those projects; everyone else (including the
+    ACGC Administrator, who deliberately has no User Permissions) sees all.
+    """
+    user = frappe.session.user
+    if user == "Administrator" or "System Manager" in frappe.get_roles(user):
+        return None
+    perms = frappe.get_all(
+        "User Permission",
+        filters={"user": user, "allow": "Project"},
+        pluck="for_value",
+    )
+    if not perms:
+        return None
+    return set(perms)
+
+
+def check_site_allowed(site):
+    """Raise PermissionError when the site's project is outside the user's scope."""
+    if not site:
+        return
+    allowed = get_allowed_projects()
+    if allowed is None:
+        return
+    project = frappe.db.get_value("Site", site, "project")
+    if project not in allowed:
+        frappe.throw("Not permitted", frappe.PermissionError)
+
+
 def get_mpd_doc(site=None, month=None, year=None):
     conditions = ["1=1"]
     values = {}
@@ -454,8 +486,9 @@ def format_total_activities(doc):
         })
     return records
 
-@frappe.whitelist(allow_guest=True)
+@frappe.whitelist()
 def get_sandbox_data(site=None, month=None, year=None):
+    check_site_allowed(site)
     doc = get_mpd_doc(site, month, year)
     if not doc:
         return {
@@ -474,8 +507,9 @@ def get_sandbox_data(site=None, month=None, year=None):
         "water_consumption": format_water_consumption(doc)
     }
 
-@frappe.whitelist(allow_guest=True)
+@frappe.whitelist()
 def get_mpd_kpi(month=None, year=None, site=None):
+    check_site_allowed(site)
     doc = get_mpd_doc(site, month, year)
     if not doc:
         return []
@@ -489,8 +523,9 @@ def get_mpd_kpi(month=None, year=None, site=None):
         })
     return result
 
-@frappe.whitelist(allow_guest=True)
+@frappe.whitelist()
 def get_test_chart_data(site=None, month=None, year=None, chart_type=None):
+    check_site_allowed(site)
     doc = get_mpd_doc(site, month, year)
     if not doc:
         return {
@@ -706,8 +741,9 @@ def format_kpi_performance(doc):
     return kpis
 
 
-@frappe.whitelist(allow_guest=True)
+@frappe.whitelist()
 def get_live_dashboard_data(site=None, month=None, year=None):
+    check_site_allowed(site)
     doc = get_mpd_doc(site, month, year)
     if not doc:
         return {
@@ -763,3 +799,102 @@ def get_live_dashboard_data(site=None, month=None, year=None):
             "organisation_chart_links": [{"url": doc.organization_chart}] if getattr(doc, "organization_chart", None) else []
         }
     }
+
+
+@frappe.whitelist()
+def get_sites():
+    rows = frappe.db.sql("""
+        SELECT
+            s.name,
+            s.site_id,
+            s.project,
+            p.full_name AS project_full_name
+        FROM `tabSite` s
+        LEFT JOIN `tabProject` p ON p.name = s.project
+        ORDER BY s.name
+    """, as_dict=True)
+
+    allowed = get_allowed_projects()
+
+    sites = []
+    for row in rows:
+        if allowed is not None and row.project not in allowed:
+            continue
+        project_label = row.project_full_name or row.project
+        if row.site_id and project_label:
+            description = f"{row.site_id} - {project_label} for {row.name}"
+        elif row.site_id:
+            description = f"{row.site_id} - {row.name}"
+        else:
+            description = row.name
+        sites.append({
+            "name": row.name,
+            "site_id": row.site_id,
+            "project": row.project,
+            "description": description,
+        })
+    return sites
+
+@frappe.whitelist()
+def get_project_configs():
+    """Per-project dashboard/template configuration.
+
+    Derived from the Project doctype's Template Sheets table and the
+    Show Operations Dashboard flag, so the desk template and the dashboard
+    visibility share one source of truth.
+    """
+    projects = frappe.get_all(
+        "Project",
+        fields=["name", "show_operations"],
+        order_by="creation asc",
+    )
+    sheet_rows = frappe.get_all(
+        "Project Template Sheet",
+        fields=["parent", "sheet", "enabled"],
+        order_by="idx",
+    )
+
+    sheets_by_project = {}
+    for row in sheet_rows:
+        sheets_by_project.setdefault(row.parent, []).append(
+            {"sheet": row.sheet, "enabled": bool(row.enabled)}
+        )
+
+    allowed = get_allowed_projects()
+
+    configs = {}
+    for project in projects:
+        if allowed is not None and project.name not in allowed:
+            continue
+        sheets = sheets_by_project.get(project.name, [])
+        if sheets:
+            enabled = {s["sheet"].strip().lower() for s in sheets if s["enabled"]}
+        else:
+            # no configuration -> every sheet, backwards compatible
+            enabled = None
+
+        def has(sheet_name):
+            if enabled is None:
+                return True
+            return sheet_name.strip().lower() in enabled
+
+        configs[project.name] = {
+            "show_operations": bool(project.show_operations),
+            "show_catering": has("Catering and Laundry Services"),
+            "show_occupancy": has("Occupancy Report"),
+            "show_resident_satisfaction": has("Resident Satisfaction Survey"),
+            "show_customer_satisfaction": has("Customer Satisfaction Survey"),
+            "sheets": sheets,
+        }
+    return configs
+
+
+@frappe.whitelist()
+def get_user_scope():
+    """The session user's project scope, so the dashboard knows whether the
+    project filter may be changed."""
+    allowed = get_allowed_projects()
+    if allowed is None:
+        projects = [p.name for p in frappe.get_all("Project", order_by="creation asc")]
+        return {"restricted": False, "projects": projects}
+    return {"restricted": True, "projects": sorted(allowed)}

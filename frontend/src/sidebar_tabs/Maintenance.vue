@@ -10,22 +10,26 @@
     >
       PM / CM / WR
     </button>
-    <p>|</p>
-    <button
-      @click="activeTab='Catering and Laundry Services'"
-      class="font-semibold w-full text-sm text-center h-8 pt-1 px-2"
-      :class="{'border-b-2 border-b-[#fba800] bg-[#fefdec]': activeTab === 'Catering and Laundry Services' }"
-    >
-      Catering and Laundry Services
-    </button>
-    <p>|</p>
-    <button
-      @click="activeTab='Room Occupancy'"
-      class="font-semibold w-full text-sm text-center h-8 pt-1 px-2"
-      :class="{'border-b-2 border-b-[#fba800] bg-[#fefdec]': activeTab === 'Room Occupancy' }"
-    >
-      Room Occupancy
-    </button>
+    <template v-if="showCatering">
+      <p>|</p>
+      <button
+        @click="activeTab='Catering and Laundry Services'"
+        class="font-semibold w-full text-sm text-center h-8 pt-1 px-2"
+        :class="{'border-b-2 border-b-[#fba800] bg-[#fefdec]': activeTab === 'Catering and Laundry Services' }"
+      >
+        Catering and Laundry Services
+      </button>
+    </template>
+    <template v-if="showOccupancy">
+      <p>|</p>
+      <button
+        @click="activeTab='Room Occupancy'"
+        class="font-semibold w-full text-sm text-center h-8 pt-1 px-2"
+        :class="{'border-b-2 border-b-[#fba800] bg-[#fefdec]': activeTab === 'Room Occupancy' }"
+      >
+        Room Occupancy
+      </button>
+    </template>
   </div>
 
   <!-- Charts -->
@@ -608,9 +612,12 @@
                 filterStore.getDataset("wr_overall_schedule", wrOverallData)
             )
 
+            const project = computed(() => filterStore.project);
+            const projectConfig = computed(() => filterStore.projectConfigs[filterStore.project] || null);
 
 
-            return { cateringFiltered,laundryDataFiltered,mealsDataFiltered,serviceFeedbackDataFiltered,qualityFeedBackDataFiltered,testimonialsDataFiltered,roomOccupancyDataFiltered,roomOccupancyTypeDataFiltered,OverallMonthAllFiltered,overallSchvsAccDataFiltered,cmOverallDataFiltered,wrOverallDataFiltered  };
+
+            return { cateringFiltered,laundryDataFiltered,mealsDataFiltered,serviceFeedbackDataFiltered,qualityFeedBackDataFiltered,testimonialsDataFiltered,roomOccupancyDataFiltered,roomOccupancyTypeDataFiltered,OverallMonthAllFiltered,overallSchvsAccDataFiltered,cmOverallDataFiltered,wrOverallDataFiltered,project,projectConfig  };
         },
         data() {
             return {
@@ -637,11 +644,6 @@
                 roomOccupancyTypeData,
                 OverallMonthAll,
                 OrganisationChartData,
-                tabs: [
-                    'Overall Scheduled vs Accomplished',
-                    'Catering and Laundry Services',
-                    'Room Occupancy'
-                ],
                 childTabIndex: 0,
                 childIntervalId: null,
                 resumeTimeoutId: null,
@@ -676,6 +678,24 @@
             FlowChart
         },
         computed: {
+  showCatering() {
+    const c = this.projectConfig;
+    return c ? !!c.show_catering : this.project === 'EWRC';
+  },
+  showOccupancy() {
+    const c = this.projectConfig;
+    return c ? !!c.show_occupancy : this.project === 'EWRC';
+  },
+  tabs() {
+    const tabs = ['Overall Scheduled vs Accomplished'];
+    if (this.showCatering) {
+      tabs.push('Catering and Laundry Services');
+    }
+    if (this.showOccupancy) {
+      tabs.push('Room Occupancy');
+    }
+    return tabs;
+  },
 //   overallOccupancy() {
 //     // const totalOccupied = this.roomOccupancyTypeData.reduce((sum, item) => sum + item.occupied, 0);
 //     const totalOccupied = this.roomOccupancyDataFiltered[0].reduce((sum, item) => sum + item.occupied, 0);
