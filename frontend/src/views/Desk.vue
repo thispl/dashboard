@@ -303,16 +303,10 @@ export default {
         { id: 1, name: "Riyaz" },
         { id: 2, name: "Amar" },
       ],
-      sites: [
-        // { id: "EWRC", name: "EWRC" },
-        { id: "PS10", name: "PS10", project: "EWRC", description: "7006 - East West Residential Compound for PS10" },
-        { id: "PS06", name: "PS06", project: "EWRC", description: "7005 - East West Residential Compound for PS06" },
-        { id: "PS03", name: "PS03", project: "EWRC", description: "7003 - East West Residential Compound for PS03" },
-        { id: "PS01", name: "PS01", project: "EWRC", description: "7002 - East West Residential Compound for PS01" },
-        { id: "PRS1", name: "PRS1", project: "EWRC", description: "7007 - East West Residential Compound for PRS1" },
-        { id: "PS05", name: "PS05", project: "EWRC", description: "7004 - East West Residential Compound for PS05" },
-
-      ],
+      // Populated from /api/method/dashboard.api.get_sites, which already
+      // filters to the projects the session user may see. Starts empty so a
+      // project-scoped user never sees another project's sites.
+      sites: [],
 
       months:[
         {id:1 , name:"January"},
@@ -438,14 +432,21 @@ export default {
           const res = await fetch('/api/method/dashboard.api.get_sites');
           const json = await res.json();
           const sites = json.message || [];
-          if (sites.length) {
-            this.sites = sites.map(s => ({
-              id: s.name,
-              name: s.name,
-              project: s.project,
-              description: s.description || s.name
-            }));
+          this.sites = sites.map(s => ({
+            id: s.name,
+            name: s.name,
+            project: s.project,
+            description: s.description || s.name
+          }));
+          if (this.userScope.restricted) {
+            // A scoped user keeps their role's project list even when the
+            // project has no sites yet -- never fall back to another
+            // project's sites.
+            this.projects = (this.userScope.projects || []).slice();
+          } else {
             this.projects = [...new Set(sites.map(s => s.project).filter(Boolean))];
+          }
+          if (sites.length || this.userScope.restricted) {
             // Dropdown/rotation order: EWRC first, then SFA projects, then
             // the rest in the order returned by get_project_configs.
             const order = this.projectOrder || [];

@@ -65,11 +65,13 @@ def get_allowed_projects():
 
 def check_site_allowed(site):
     """Raise PermissionError when the site's project is outside the user's scope."""
-    if not site:
-        return
     allowed = get_allowed_projects()
     if allowed is None:
         return
+    if not site:
+        # A scoped user must always name a site; otherwise the data
+        # endpoints would fall back to the newest record of any site.
+        frappe.throw("Not permitted", frappe.PermissionError)
     project = frappe.db.get_value("Site", site, "project")
     if project not in allowed:
         frappe.throw("Not permitted", frappe.PermissionError)
