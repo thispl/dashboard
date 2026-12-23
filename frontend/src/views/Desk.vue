@@ -1,8 +1,8 @@
 <template>
   <div class="h-[calc(100vh-40px)] flex flex-col overflow-hidden">
     <!-- Header Section -->
-    <div class="bg-white flex p-5 items-center flex-shrink-0">
-      <div class="flex flex-row w-full">
+    <div class="bg-white p-5 flex-shrink-0">
+      <div class="flex flex-row w-full items-center">
         <img src="../assets/icons/ACGC LOGO FULL NAME.png" class="h-10 mt-4" />
         <div class="w-full">
           <h1 class="font-semibold text-[23px] ml-[20px] mt-[5px] w-full text-center">
@@ -15,13 +15,13 @@
       </div>
 
       <!-- Filter Section -->
-      <div class="ml-auto flex gap-3">
+      <div class="flex justify-end items-center flex-wrap gap-3 mt-3">
         <!-- Date -->
         <!-- <input type="date" value="2025-11-12" class="border border-gray-300 rounded-md px-3 py-1 text-sm"></input>
         <input type="date" value="2025-11-12" class="border border-gray-300 rounded-md px-3 py-1 text-sm"></input> -->
 
         <!-- Auto Switch Tabs -->
-        <div class="relative group inline-block max-h-1">
+        <div class="relative group inline-flex items-center">
           <button @click="isAutoRotateStopped = !isAutoRotateStopped">
             <svg
               class="h-8 w-8 text-[#dbdbdb] hover:opacity-75"
@@ -51,7 +51,7 @@
         <!-- Month -->
         <select
           v-model="selectedMonth"
-          class="border border-gray-300 rounded-md px-2 py-1 text-sm w-30"
+          class="filter-select border border-gray-300 rounded-md px-2 py-1 text-sm"
         >
           <option value="" disabled>Select an Month</option>
           <option v-for="month in months" :key="month.id" :value="month.name">
@@ -62,7 +62,7 @@
         <!-- Year -->
         <select
           v-model="selectedYear"
-          class="border border-gray-300 rounded-md px-2 py-1 text-sm w-20"
+          class="filter-select border border-gray-300 rounded-md px-2 py-1 text-sm"
         >
           <option value="" disabled>Select an Year</option>
           <option v-for="year in years" :key="year.id" :value="year.name">
@@ -75,7 +75,7 @@
           v-model="selectedProject"
           @change="onProjectChange"
           :disabled="projectLocked"
-          class="border border-gray-300 rounded-md px-2 py-1 text-sm w-24"
+          class="filter-select border border-gray-300 rounded-md px-2 py-1 text-sm"
           :class="{ 'appearance-none cursor-default': projectLocked }"
         >
           <option value="" disabled>Select a Project</option>
@@ -88,7 +88,7 @@
         <select
           v-model="selectedSite"
           @change="onSiteChange"
-          class="border border-gray-300 rounded-md px-2 py-1 text-sm w-20"
+          class="filter-select site-select border border-gray-300 rounded-md px-2 py-1 text-sm"
         >
           <option value="" disabled>Select an Site</option>
           <option v-for="site in filteredSites" :key="site.id" :value="site.name">
@@ -400,8 +400,40 @@ export default {
     await this.fetchSites();
     this.applyFilter();
   },
+  mounted() {
+    // Hidden span used to measure the widest option text so each
+    // filter <select> keeps a constant width that fits its content.
+    this._selectSizer = document.createElement('span');
+    this._selectSizer.style.cssText = 'position:fixed;top:-9999px;left:-9999px;visibility:hidden;white-space:nowrap;';
+    document.body.appendChild(this._selectSizer);
+    this.resizeFilterSelects();
+  },
+  updated() {
+    this.resizeFilterSelects();
+  },
+  beforeUnmount() {
+    if (this._selectSizer) this._selectSizer.remove();
+  },
 
     methods: {
+
+      resizeFilterSelects() {
+        if (!this.$el || !this._selectSizer) return;
+        this.$el.querySelectorAll('select.filter-select').forEach(sel => {
+          let texts = [...sel.options].map(o => o.textContent);
+          // Size the site field to the longest name across ALL sites so its
+          // width stays constant when the project/site selection changes.
+          if (sel.classList.contains('site-select')) {
+            texts = texts.concat(this.sites.map(s => s.name));
+          }
+          this._selectSizer.style.font = getComputedStyle(sel).font;
+          const max = texts.reduce((w, t) => {
+            this._selectSizer.textContent = t;
+            return Math.max(w, this._selectSizer.offsetWidth);
+          }, 0);
+          sel.style.width = `${max + 40}px`;
+        });
+      },
 
       async fetchProjectConfigs() {
         try {
